@@ -44,34 +44,15 @@
         .countdown-box { font-size: 3rem; font-weight: bold; color: #f59e0b; margin: 20px 0; font-family: monospace;}
         .q-img { max-width: 100%; border-radius: 10px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.2); }
         
-        /* ปรับปรุงช่องพิมพ์คำตอบตัวเลขให้ชัดเจนและใช้งานง่าย */
-        .short-ans-wrapper { margin-top: 15px; }
         .short-ans-input { 
-            width: 100%; 
-            padding: 16px 20px; 
-            border-radius: 12px; 
-            border: 2px solid rgba(59,130,246,0.4); 
-            background: rgba(0,0,0,0.5); 
-            color: #38bdf8; 
-            font-family: 'Prompt', monospace; 
-            font-size: 1.3rem; 
-            font-weight: bold;
-            transition: 0.2s;
+            width: 100%; padding: 15px 20px; border-radius: 12px; 
+            border: 2px solid rgba(59,130,246,0.4); background: rgba(0,0,0,0.5); 
+            color: #60a5fa; font-family: 'Prompt'; font-size: 1.3rem; font-weight: bold;
+            margin-top: 10px; transition: 0.2s;
+            user-select: text; -webkit-user-select: text;
         }
-        .short-ans-input:focus {
-            outline: none;
-            border-color: #3b82f6;
-            box-shadow: 0 0 15px rgba(59,130,246,0.3);
-            background: rgba(15,23,42,0.8);
-        }
-        .short-ans-hint {
-            font-size: 0.85rem;
-            color: #94a3b8;
-            margin-top: 8px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .short-ans-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 15px rgba(59,130,246,0.3); }
+        .short-ans-input::placeholder { color: rgba(255,255,255,0.35); font-size: 1rem; font-weight: normal; }
 
         #loadingOverlay { position: fixed; inset: 0; background: #0f172a; z-index: 100000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     </style>
@@ -114,7 +95,7 @@
                 <h4 style="color: #ef4444; margin-bottom: 10px;"><i class="fas fa-exclamation-triangle"></i> กฎเหล็กการสอบ (โปรดอ่าน)</h4>
                 <ul style="margin-left: 20px; opacity: 0.9; line-height: 1.6;">
                     <li><b>ระบบบังคับหน้าจอ Full Screen (เต็มจอ)</b> ตลอดเวลาการสอบ</li>
-                    <li>สำหรับข้อสอบเติมคำตอบ <b>ให้พิมพ์เฉพาะตัวเลขเท่านั้น</b> (ไม่ต้องใส่หน่วย)</li>
+                    <li>ห้ามกดย่อหน้าต่าง ห้ามแบ่ง 2 หน้าจอ (Split Screen)</li>
                     <li>ห้ามสลับแท็บ เบราว์เซอร์ หรือเปิดแอปพลิเคชันอื่นซ้อนทับ</li>
                     <li>หากฝ่าฝืน ระบบจะเตือนเพียง 3 วินาที หากไม่กลับมาจะถูก <b>ปรับตกทันที</b></li>
                 </ul>
@@ -143,6 +124,10 @@
     <script>
         const VALIDATOR_URL = "https://script.google.com/macros/s/AKfycbw9pnMjkHA9233qQERlcmHqrmsOjQMDSIUGybkEyKq0z64C-i1m5p5aVGm34-a1PuV-Xw/exec"; 
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby901YIN3KkAJXTItn_ySYqqecw4tT8rArbASqOa768Mpgah8XQjYX8jMVSj9w0VC6C/exec";
+
+        // 🌟 ตั้งค่ารหัสวิชาเริ่มต้น (Fallback) กรณีเปิดไฟล์นี้โดยตรงโดยไม่แนบ ?actid=...
+        // คุณครูสามารถเปลี่ยน "RESISTOR_20" ให้ตรงกับรหัสวิชา (actid) ที่ตั้งไว้ใน Google Sheets ได้เลยครับ
+        const DEFAULT_ACT_ID = "RESISTOR_20";
 
         let examConfig, examData = [], userAnswers = [];
         let waitInterval, examInterval, examTimeLeft;
@@ -176,7 +161,10 @@
                 wm.appendChild(div);
             }
 
-            actId = new URLSearchParams(window.location.search).get('actid');
+            // ดึงค่า actid จาก URL ถ้าไม่มีให้ใช้ DEFAULT_ACT_ID อัตโนมัติ ไม่เด้งเตือนไม่พบรหัสวิชาอีกต่อไป
+            const urlParams = new URLSearchParams(window.location.search);
+            actId = (urlParams.get('actid') || DEFAULT_ACT_ID).trim();
+
             if(!actId) { alert("❌ ไม่พบรหัสวิชา"); window.location.href = "student.html"; return; }
 
             fetch('https://api64.ipify.org?format=json').then(r => r.json()).then(ipData => { userIP = ipData.ip; }).catch(e => { userIP = "unknown"; })
@@ -195,13 +183,13 @@
 
         async function fetchExam() {
             try {
-                const res = await fetch(`${VALIDATOR_URL}?action=getExamConfig&actid=${actId}&t=${Date.now()}`).then(r => r.json());
+                const res = await fetch(`${VALIDATOR_URL}?action=getExamConfig&actid=${encodeURIComponent(actId)}&t=${Date.now()}`).then(r => r.json());
                 document.getElementById('loadingOverlay').style.display = 'none';
                 document.getElementById('screenStart').style.display = 'block';
 
                 if(res.error) {
                     document.getElementById('eTitle').innerText = "ไม่พบข้อสอบในระบบ";
-                    document.getElementById('eMeta').innerText = `ระบบอาจปิดรับคำตอบแล้ว หรือไม่มีรหัสวิชานี้`;
+                    document.getElementById('eMeta').innerText = `ไม่พบรหัสวิชา "${actId}" ในฐานข้อมูล หรือระบบปิดรับคำตอบแล้ว`;
                     return;
                 }
 
@@ -261,16 +249,11 @@
 
             examData.forEach((q, i) => {
                 let mediaHtml = q.media ? `<img src="${q.media}" class="q-img">` : '';
-                let isShort = q.options.length === 0;
+                let isShort = !q.options || q.options.length === 0 || q.options.every(o => String(o).trim() === "");
 
                 let optsHtml = '';
                 if(isShort) {
-                    optsHtml = `
-                        <div class="short-ans-wrapper">
-                            <input type="text" inputmode="decimal" class="short-ans-input" placeholder="พิมพ์คำตอบเป็นตัวเลขที่นี่..." oninput="selectNumericAnswer(this, ${i})">
-                            <div class="short-ans-hint"><i class="fas fa-info-circle"></i> พิมพ์เฉพาะตัวเลขและจุดทศนิยมเท่านั้น (ไม่ต้องใส่หน่วย)</div>
-                        </div>
-                    `;
+                    optsHtml = `<input type="text" inputmode="decimal" class="short-ans-input" placeholder="พิมพ์คำตอบเป็นตัวเลขที่นี่ (ไม่ต้องใส่หน่วย)..." oninput="selectTextAnswer(this, ${i})">`;
                 } else {
                     optsHtml = q.options.map((opt, oIdx) => `
                         <div class="option" onclick="selectAnswer(this, ${i}, ${oIdx+1})">
@@ -284,7 +267,6 @@
                     <div class="qcard" id="qbox-${i}">
                         <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
                             <span style="background: rgba(59,130,246,0.2); color:#60a5fa; padding:4px 12px; border-radius:20px; font-size:0.85rem; font-weight:bold;">ข้อที่ ${i+1}</span>
-                            <span style="color:#94a3b8; font-size:0.85rem;">1 คะแนน</span>
                         </div>
                         <p style="font-weight:bold; font-size:1.15rem; margin-bottom:20px; line-height: 1.6;">${q.question}</p>
                         ${mediaHtml}
@@ -328,18 +310,17 @@
             userAnswers[qIdx] = { row: examData[qIdx].row, ansIdx: ansIdx };
         }
 
-        // กรองให้รับเฉพาะตัวเลข จุดทศนิยม และเครื่องหมายลบ พร้อมตัดช่องว่าง
-        function selectNumericAnswer(el, qIdx) {
+        function selectTextAnswer(el, qIdx) {
             if(!examStarted) return;
-            let cleanVal = el.value.replace(/[^0-9.-]/g, '');
-            el.value = cleanVal;
-            
-            if (cleanVal === '') {
+            // กรองให้พิมพ์ได้เฉพาะตัวเลข จุดทศนิยม และเครื่องหมายลบ
+            el.value = el.value.replace(/[^0-9.-]/g, '');
+            const val = el.value.trim();
+            if (val === "") {
                 userAnswers[qIdx] = null;
             } else {
-                // แปลงเป็นตัวเลขมาตรฐาน (เช่น 3.50 -> 3.5) เพื่อให้ตรงกับ Google Sheets
-                let numVal = isNaN(Number(cleanVal)) ? cleanVal : String(Number(cleanVal));
-                userAnswers[qIdx] = { row: examData[qIdx].row, ansText: numVal };
+                // แปลงตัวเลขให้อยู่ในรูปมาตรฐาน เช่น "3.50" -> "3.5" เพื่อให้ตรงกับเฉลยใน Google Sheet
+                const normalized = !isNaN(Number(val)) ? String(Number(val)) : val;
+                userAnswers[qIdx] = { row: examData[qIdx].row, ansText: normalized };
             }
         }
 
@@ -366,11 +347,13 @@
             clearInterval(countdownInterval);
         }
 
+        // 🌟 อัปเกรดระบบแบน ให้ยิงไปที่ 2 ฐานข้อมูลโดยตรง
         async function ban(reason) {
             if(!canBan || !examStarted) return;
             examStarted = false; canBan = false; clearInterval(examInterval); hideWarning();
             localStorage.setItem('is_banned', 'true');
             
+            // 1. ส่งข้อมูลไปที่คลังข้อสอบ (VALIDATOR)
             try {
                 await fetch(VALIDATOR_URL, {
                     method: 'POST', mode: 'no-cors',
@@ -379,6 +362,7 @@
                 });
             } catch(e){}
 
+            // 2. ส่งข้อมูลไปที่ฐานข้อมูลครู (SCRIPT_URL)
             try {
                 await fetch(SCRIPT_URL, {
                     method: 'POST', mode: 'no-cors',
